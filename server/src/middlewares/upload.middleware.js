@@ -7,8 +7,7 @@ import {saveBuffer,uploadRecord,readStored,deleteStored,MAX_FILE} from '../servi
 const cloud = Boolean(process.env.VERCEL || process.env.DB_STORAGE === 'true');
 const dir=path.resolve(process.env.UPLOAD_DIR||'uploads');
 if(!cloud) fs.mkdirSync(dir,{recursive:true});
-const disk=multer.diskStorage({destination:dir,filename:(req,file,cb)=>cb(null,`${crypto.randomUUID()}${path.extname(file.originalname).slice(0,16)}`)});
-const storage=cloud?multer.memoryStorage():disk;
+const disk=cloud?null:multer.diskStorage({destination:dir,filename:(req,file,cb)=>cb(null,`${crypto.randomUUID()}${path.extname(file.originalname).slice(0,16)}`)});const storage=cloud?multer.memoryStorage():disk;
 const newsTypes=new Set(['image/jpeg','image/png','image/webp']);
 const error=(status,message)=>Object.assign(new Error(message),{status});
 
