@@ -1,0 +1,30 @@
+{
+  "generated_at": "2026-11-28",
+  "model": "SARIMAX",
+  "series": "Keluar",
+  "metric": {
+    "name": "RMSE",
+    "value": 15.62,
+    "test_months": 27
+  },
+  "forecast": [
+    {
+      "month": "2026-12",
+      "value": 33.5,
+      "lower": 19.9,
+      "upper": 47.1
+    },
+    {
+      "month": "2027-01",
+      "value": 32.5,
+      "lower": 18.2,
+      "upper": 46.8
+    },
+    {
+      "month": "2027-02",
+      "value": 32.1,
+      "lower": 17.7,
+      "upper": 46.5
+    }
+  ]
+}

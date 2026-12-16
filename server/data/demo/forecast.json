@@ -1,0 +1,35 @@
+{
+  "generated_at": "2026-12-01",
+  "model": "Multi-seri Demo (Holt-Winters + SARIMAX)",
+  "series": "total",
+  "metric": {
+    "name": "RMSE",
+    "value": 14.7,
+    "test_months": 27
+  },
+  "forecast": [
+    { "month": "2026-12", "value": 78.0, "lower": 54.7, "upper": 101.3 },
+    { "month": "2027-01", "value": 90.5, "lower": 66.5, "upper": 114.5 },
+    { "month": "2027-02", "value": 76.0, "lower": 51.9, "upper": 100.1 }
+  ],
+  "series_forecasts": {
+    "masuk": {
+      "model": "Holt-Winters (Demo)",
+      "metric": { "name": "RMSE", "value": 13.73, "test_months": 27 },
+      "forecast": [
+        { "month": "2026-12", "value": 44.5, "lower": 34.8, "upper": 54.2 },
+        { "month": "2027-01", "value": 58.0, "lower": 48.3, "upper": 67.7 },
+        { "month": "2027-02", "value": 43.9, "lower": 34.2, "upper": 53.6 }
+      ]
+    },
+    "keluar": {
+      "model": "SARIMAX (Demo)",
+      "metric": { "name": "RMSE", "value": 15.62, "test_months": 27 },
+      "forecast": [
+        { "month": "2026-12", "value": 33.5, "lower": 19.9, "upper": 47.1 },
+        { "month": "2027-01", "value": 32.5, "lower": 18.2, "upper": 46.8 },
+        { "month": "2027-02", "value": 32.1, "lower": 17.7, "upper": 46.5 }
+      ]
+    }
+  }
+}

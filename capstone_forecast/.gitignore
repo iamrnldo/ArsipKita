@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.env
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Streamlit
+.streamlit/
+
+# Data lokal yang dihasilkan (sintetis, boleh di-commit jika ingin reproducible)
+# data/*.csv
+# artifacts/*.json
+# artifacts/*.csv
+
+# OS
+.DS_Store
+Thumbs.db

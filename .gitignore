@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+server/.env
+client/.env
+server/node_modules/
+client/node_modules/
+
+# Kunci Google (jangan di-commit)
+server/google-service-account.json

@@ -1,0 +1,30 @@
+{
+  "generated_at": "2026-11-28",
+  "model": "Holt-Winters (Masuk) + SARIMAX (Keluar)",
+  "series": "total",
+  "metric": {
+    "name": "MAPE",
+    "value": 29.4,
+    "test_months": 27
+  },
+  "forecast": [
+    {
+      "month": "2026-12",
+      "value": 78.1,
+      "lower": 54.8,
+      "upper": 101.3
+    },
+    {
+      "month": "2027-01",
+      "value": 90.4,
+      "lower": 66.5,
+      "upper": 114.4
+    },
+    {
+      "month": "2027-02",
+      "value": 76.0,
+      "lower": 51.9,
+      "upper": 100.1
+    }
+  ]
+}

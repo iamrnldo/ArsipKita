@@ -1,0 +1,13 @@
+arah,model,MAE,RMSE,MAPE (%),sMAPE (%),terbaik
+Masuk,Holt-Winters,8.458,13.73,19.55,20.07,YA
+Masuk,Rumus Aplikasi,8.687,13.995,19.97,21.11,
+Masuk,Moving Average 3,11.21,14.98,28.36,27.09,
+Masuk,SARIMAX,12.387,16.826,29.37,28.17,
+Masuk,Musiman Naive,11.444,16.917,25.67,29.49,
+Masuk,Naive,13.63,18.671,34.21,31.21,
+Keluar,SARIMAX,12.337,15.617,39.31,34.83,YA
+Keluar,Holt-Winters,12.809,15.977,43.63,35.82,
+Keluar,Rumus Aplikasi,14.124,17.002,46.57,39.91,
+Keluar,Naive,14.407,18.374,48.99,38.96,
+Keluar,Musiman Naive,12.852,18.723,38.44,33.75,
+Keluar,Moving Average 3,17.049,19.826,58.54,47.32,
