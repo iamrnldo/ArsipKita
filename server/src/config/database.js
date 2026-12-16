@@ -5,14 +5,21 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+const url = process.env.DATABASE_URL || process.env.MYSQL_URL;
+const parsed = url ? new URL(url) : null;
+const configured = Boolean(url || process.env.DB_HOST);
+const sslEnabled = process.env.DB_SSL === 'true' || (process.env.DB_SSL !== 'false' && Boolean(parsed || process.env.VERCEL));
+const ssl = sslEnabled ? { minVersion: 'TLSv1.2', rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false', ...(process.env.DB_CA_CERT ? { ca: process.env.DB_CA_CERT.replace(/\\n/g, '\n') } : {}) } : undefined;
 const cfg = {
-  host: process.env.DB_HOST || '127.0.0.1',
-  port: Number(process.env.DB_PORT || 3306),
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'tebalo_desa',
+  host: parsed?.hostname || process.env.DB_HOST || '127.0.0.1',
+  port: Number(parsed?.port || process.env.DB_PORT || 3306),
+  user: parsed?.username ? decodeURIComponent(parsed.username) : (process.env.DB_USER || 'root'),
+  password: parsed?.password ? decodeURIComponent(parsed.password) : (process.env.DB_PASSWORD || ''),
+  database: parsed?.pathname?.slice(1) ? decodeURIComponent(parsed.pathname.slice(1)) : (process.env.DB_NAME || 'tebalo_desa'),
+  ...(ssl ? { ssl } : {}),
 };
-const rawPool = mysql.createPool({ ...cfg, waitForConnections: true, connectionLimit: 12, queueLimit: 0, charset: 'utf8mb4', dateStrings: true });
+export const databaseConfigured = configured || !process.env.VERCEL;
+const rawPool = mysql.createPool({ ...cfg, waitForConnections: true, connectionLimit: Number(process.env.DB_POOL_SIZE || 3), queueLimit: 0, charset: 'utf8mb4', dateStrings: true, connectTimeout: 10000 });
 
 function mysqlSql(input) {
   let sql = input;
@@ -22,7 +29,7 @@ function mysqlSql(input) {
   sql = sql.replace(/to_char\(([^,]+),\s*'DD Mon YYYY'\)/ig, "DATE_FORMAT($1, '%d %b %Y')");
   sql = sql.replace(/::text/ig, '');
   sql = sql.replace(/::int/ig, '');
-  sql = sql.replace(/\s+NULLS\s+LAST/ig, ' IS NULL ASC');
+  sql = sql.replace(/ORDER\s+BY\s+([a-zA-Z_][\w.]*)(?:\s+(ASC|DESC))?\s+NULLS\s+LAST/ig, (_m, field, direction) => `ORDER BY ${field} IS NULL ASC,${field}${direction ? ' '+direction : ''}`);
   sql = sql.replace(/\bILIKE\b/ig, 'LIKE');
   sql = sql.replace(/\s+ON\s+CONFLICT\s*\(email\)\s+DO\s+NOTHING/ig, '');
   return sql;
@@ -93,17 +100,24 @@ export const pool = {
 export async function initializeDatabase() {
   const name = cfg.database;
   if (!name || name === 'mysql') throw new Error('DB_NAME harus menggunakan nama database project, misalnya tebalo_desa.');
-  // Laragon's local root account can create the database. If it already exists, this is harmless.
-  const admin = await mysql.createConnection({ host: cfg.host, port: cfg.port, user: cfg.user, password: cfg.password, database: 'mysql', charset: 'utf8mb4', dateStrings: true });
-  try {
-    const safeName = name.replace(/`/g, '``');
-    await admin.query(`CREATE DATABASE IF NOT EXISTS \`${safeName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
-  } finally { await admin.end(); }
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  const schema = await fs.readFile(path.join(here, 'schema.sql'), 'utf8');
+  if (process.env.DB_CREATE_DATABASE === 'true' || (!process.env.VERCEL && process.env.DB_CREATE_DATABASE !== 'false')) {
+    const admin = await mysql.createConnection({ ...cfg, database: 'mysql' });
+    try {
+      const safeName = name.replace(/`/g, '``');
+      await admin.query(`CREATE DATABASE IF NOT EXISTS \`${safeName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+    } finally { await admin.end(); }
+  }
+  const schema = "CREATE TABLE IF NOT EXISTS users (\n  id CHAR(36) NOT NULL PRIMARY KEY,\n  name VARCHAR(120) NOT NULL,\n  email VARCHAR(255) NOT NULL UNIQUE,\n  password_hash TEXT NOT NULL,\n  role VARCHAR(20) NOT NULL DEFAULT 'staff',\n  is_active TINYINT(1) NOT NULL DEFAULT 1,\n  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  CONSTRAINT users_role_check CHECK (role IN ('admin','staff'))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n\nCREATE TABLE IF NOT EXISTS letters (\n  id CHAR(36) NOT NULL PRIMARY KEY,\n  code VARCHAR(100) NOT NULL UNIQUE,\n  name VARCHAR(255) NOT NULL,\n  type VARCHAR(80) NOT NULL,\n  category VARCHAR(20) NOT NULL,\n  letter_date DATE NOT NULL,\n  direction VARCHAR(10) NOT NULL,\n  original_filename TEXT,\n  stored_filename TEXT,\n  mime_type TEXT,\n  file_size BIGINT,\n  secret_password_hash TEXT,\n  uploaded_by CHAR(36) NOT NULL,\n  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  CONSTRAINT letters_category_check CHECK (category IN ('Umum','Penting','Rahasia')),\n  CONSTRAINT letters_direction_check CHECK (direction IN ('Masuk','Keluar')),\n  CONSTRAINT letters_uploaded_by_fkey FOREIGN KEY (uploaded_by) REFERENCES users(id),\n  INDEX letters_date_idx (letter_date DESC),\n  INDEX letters_category_idx (category)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n\nCREATE TABLE IF NOT EXISTS village_news (\n  id CHAR(36) NOT NULL PRIMARY KEY,\n  title VARCHAR(255) NOT NULL,\n  content TEXT NOT NULL,\n  event_title VARCHAR(255),\n  event_date DATE,\n  location VARCHAR(255),\n  leader VARCHAR(180),\n  notetaker VARCHAR(180),\n  participants TEXT,\n  agenda TEXT,\n  results TEXT,\n  notes TEXT,\n  status VARCHAR(20) NOT NULL DEFAULT 'draft',\n  author_id CHAR(36) NOT NULL,\n  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  image_filename TEXT,\n  image_mime VARCHAR(80),\n  CONSTRAINT village_news_status_check CHECK (status IN ('draft','published')),\n  CONSTRAINT village_news_author_id_fkey FOREIGN KEY (author_id) REFERENCES users(id),\n  INDEX village_news_status_date_idx (status,event_date DESC,created_at DESC)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n\nCREATE TABLE IF NOT EXISTS audit_logs (\n  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,\n  actor_id CHAR(36),\n  action VARCHAR(100) NOT NULL,\n  entity_type VARCHAR(50),\n  entity_id CHAR(36),\n  ip_address VARCHAR(45),\n  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  CONSTRAINT audit_logs_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES users(id)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n";
   for (const statement of schema.split(/;\s*(?:\r?\n|$)/).map(s=>s.trim()).filter(Boolean)) await rawPool.query(statement);
-  console.log('MySQL schema checked/applied successfully.');
+  await rawPool.query(`CREATE TABLE IF NOT EXISTS file_uploads (id CHAR(36) PRIMARY KEY, owner_id CHAR(36) NOT NULL, filename VARCHAR(255) NOT NULL, mime_type VARCHAR(255), size BIGINT NOT NULL, chunks INT NOT NULL, status VARCHAR(16) NOT NULL DEFAULT 'pending', created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX file_uploads_owner_idx(owner_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+  await rawPool.query(`CREATE TABLE IF NOT EXISTS file_chunks (upload_id CHAR(36) NOT NULL, chunk_index INT NOT NULL, data MEDIUMBLOB NOT NULL, PRIMARY KEY(upload_id,chunk_index), CONSTRAINT file_chunks_upload_fkey FOREIGN KEY(upload_id) REFERENCES file_uploads(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
   await seedDefaultAdmin();
+}
+let initialization;
+export function ensureDatabase() {
+  if (!databaseConfigured) { const err = new Error('Database belum dikonfigurasi. Isi DATABASE_URL atau DB_HOST, DB_USER, DB_PASSWORD, dan DB_NAME di Vercel.'); err.code = 'DATABASE_NOT_CONFIGURED'; return Promise.reject(err); }
+  if (!initialization) initialization = initializeDatabase().catch(err => { initialization = null; throw err; });
+  return initialization;
 }
 
 async function seedDefaultAdmin() {

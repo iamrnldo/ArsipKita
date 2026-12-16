@@ -1,0 +1,11 @@
+import express from 'express';
+import {authenticate} from '../middlewares/auth.middleware.js';
+import {asyncHandler} from '../utils/async-handler.js';
+import {createUpload,putChunk,completeUpload,uploadRecord,deleteStored} from '../services/storage.service.js';
+const router=express.Router();
+router.use(authenticate);
+router.post('/',asyncHandler(async(req,res)=>{const {filename,mime,size}=req.body||{};const result=await createUpload({filename,mime,size:Number(size),owner:req.user.sub});res.status(201).json(result);}));
+router.put('/:id/chunks/:index',express.raw({type:'application/octet-stream',limit:2*1024*1024}),asyncHandler(async(req,res)=>{if(!Buffer.isBuffer(req.body))return res.status(400).json({error:'Bagian berkas tidak valid.'});await putChunk(req.params.id,Number(req.params.index),req.body,req.user.sub);res.json({ok:true});}));
+router.post('/:id/complete',asyncHandler(async(req,res)=>res.json(await completeUpload(req.params.id,req.user.sub))));
+router.delete('/:id',asyncHandler(async(req,res)=>{const row=await uploadRecord(req.params.id,req.user.sub,null);await deleteStored(`db:${row.id}`);res.json({ok:true});}));
+export default router;

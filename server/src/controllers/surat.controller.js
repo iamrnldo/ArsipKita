@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import bcrypt from "bcryptjs";
 import { pool } from "../config/database.js";
+import {deleteStored,sendStored} from "../services/storage.service.js";
 const selectable = `l.id,l.code,l.name,l.type,l.category,DATE_FORMAT(l.letter_date,'%d %b %Y') AS date,l.letter_date AS letter_date,l.direction,u.name AS owner,l.original_filename,l.mime_type,l.file_size,(l.secret_password_hash IS NOT NULL) AS has_secret_password,l.created_at`;
 export async function listLetters(req, res) {
   const { category, search } = req.query;
@@ -39,7 +40,7 @@ export async function createLetter(req, res) {
   } = req.body || {};
   const f = req.file;
   const fail = async (status, error) => {
-    if (f) await fs.unlink(f.path).catch(() => {});
+    if (f) await deleteStored(f.filename||f.path).catch(() => {});
     return res.status(status).json({ error });
   };
   if (!code || !name || !type || !category || !letter_date || !direction)
@@ -83,7 +84,7 @@ export async function createLetter(req, res) {
     );
     res.status(201).json({ letter: rows[0] });
   } catch (err) {
-    if (f) await fs.unlink(f.path).catch(() => {});
+    if (f) await deleteStored(f.filename||f.path).catch(() => {});
     throw err;
   }
 }
@@ -131,10 +132,7 @@ async function getLetterFile(req, res) {
   }
   return {
     doc,
-    file: path.resolve(
-      process.env.UPLOAD_DIR || "uploads",
-      doc.stored_filename,
-    ),
+    file: doc.stored_filename,
   };
 }
 export async function previewLetter(req, res) {
@@ -176,7 +174,7 @@ export async function previewLetter(req, res) {
     "Cross-Origin-Resource-Policy": "same-origin",
     "Cache-Control": "private, no-store",
   });
-  res.sendFile(file);
+  return sendStored(res,file,{mime:doc.mime_type,filename:name,cache:"private, no-store"});
 }
 export async function updateLetter(req, res) {
   const id = req.params.id;
@@ -191,7 +189,7 @@ export async function updateLetter(req, res) {
   } = req.body || {};
   const file = req.file;
   const fail = async (status, error) => {
-    if (file) await fs.unlink(file.path).catch(() => {});
+    if (file) await deleteStored(file.filename||file.path).catch(() => {});
     return res.status(status).json({ error });
   };
   try {
@@ -253,17 +251,10 @@ export async function updateLetter(req, res) {
       values,
     );
     if (file && existing.stored_filename)
-      await fs
-        .unlink(
-          path.resolve(
-            process.env.UPLOAD_DIR || "uploads",
-            existing.stored_filename,
-          ),
-        )
-        .catch(() => {});
+      await deleteStored(existing.stored_filename).catch(() => {});
     res.json({ letter: rows[0] });
   } catch (err) {
-    if (file) await fs.unlink(file.path).catch(() => {});
+    if (file) await deleteStored(file.filename||file.path).catch(() => {});
     throw err;
   }
 }
@@ -275,14 +266,7 @@ export async function deleteLetter(req, res) {
   if (!rows[0])
     return res.status(404).json({ error: "Surat tidak ditemukan." });
   if (rows[0].stored_filename)
-    await fs
-      .unlink(
-        path.resolve(
-          process.env.UPLOAD_DIR || "uploads",
-          rows[0].stored_filename,
-        ),
-      )
-      .catch(() => {});
+    await deleteStored(rows[0].stored_filename).catch(() => {});
   res.json({
     message: "Surat dan berkasnya berhasil dihapus.",
     id: rows[0].id,
@@ -293,5 +277,5 @@ export async function downloadLetter(req, res) {
   if (!entry) return;
   const { doc, file } = entry;
   res.type(doc.mime_type || "application/octet-stream");
-  res.download(file, doc.original_filename || "surat");
+  return sendStored(res,file,{mime:doc.mime_type||"application/octet-stream",filename:doc.original_filename||"surat",download:true});
 }
