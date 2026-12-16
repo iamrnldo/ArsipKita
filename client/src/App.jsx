@@ -27,7 +27,18 @@ function EventMinutes({event}){if(!event)return <div className="minutes-empty">B
 function App(){
   const todayLabel=new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());
   const [page,setPage]=useState('Dashboard'); const [query,setQuery]=useState(''); const [filter,setFilter]=useState('Semua'); const [showModal,setShowModal]=useState(false); const [editingLetter,setEditingLetter]=useState(null); const [secretArchiveMode,setSecretArchiveMode]=useState(false); const [secretCategory,setSecretCategory]=useState(false); const [pendingSecretAction,setPendingSecretAction]=useState(null); const [secretPassword,setSecretPassword]=useState(''); const [secretPasswordError,setSecretPasswordError]=useState(''); const [secretBusy,setSecretBusy]=useState(false); const [showLogin,setShowLogin]=useState(!getSessionUser()); const [mobileOpen,setMobileOpen]=useState(false); const [letters,setLetters]=useState(initialLetters); const [secretLetters,setSecretLetters]=useState([]); const [secretLoading,setSecretLoading]=useState(false); const [secretError,setSecretError]=useState(''); const [live,setLive]=useState(124); const [notice,setNotice]=useState(''); const [user,setUser]=useState(getSessionUser); const [stats,setStats]=useState(null); const [newsItems,setNewsItems]=useState([]); const [calendarEvents,setCalendarEvents]=useState(null); const [calendarStatus,setCalendarStatus]=useState({connected:null,message:''}); const [calendarLoading,setCalendarLoading]=useState(false); const [calendarRefresh,setCalendarRefresh]=useState(0); const [loginError,setLoginError]=useState(''); const [apiState,setApiState]=useState('demo'); const [profileOpen,setProfileOpen]=useState(false); const [notificationsOpen,setNotificationsOpen]=useState(false); const [seenNotificationIds,setSeenNotificationIds]=useState(()=>{try{return JSON.parse(localStorage.getItem('tebalo_notifications_seen')||'[]')}catch{return []}}); const [downloadingId,setDownloadingId]=useState(null); const [previewingId,setPreviewingId]=useState(null); const [previewDoc,setPreviewDoc]=useState(null); const [health,setHealth]=useState({api:'checking',database:'checking'});const [analyticsMeta,setAnalyticsMeta]=useState({alert:null,isDemoData:false});
-  useEffect(()=>{fetch('/api/health').then(r=>r.json()).then(r=>setHealth({api:'connected',database:r.database||'unknown'})).catch(()=>setHealth({api:'disconnected',database:'unknown'}))},[]);
+  useEffect(() => {
+  const apiBase = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '');
+  const healthUrl = `${apiBase.replace(/\/v1$/, '')}/health`;
+
+  fetch(healthUrl)
+    .then(r => r.json())
+    .then(r => setHealth({
+      api: r.api === 'connected' ? 'connected' : 'disconnected',
+      database: r.database || 'unknown'
+    }))
+    .catch(() => setHealth({api: 'disconnected', database: 'unknown'}));
+}, []);
   useEffect(()=>{if(!user){setNewsItems([]);return}let alive=true;const refreshNews=()=>api('/news').then(r=>{if(alive)setNewsItems(r.news||[])}).catch(()=>{if(alive)setNewsItems([])});refreshNews();const timer=setInterval(refreshNews,30000);return()=>{alive=false;clearInterval(timer)}},[user,page]);
   useEffect(()=>{const closeProfile=e=>{if(!e.target.closest('.profile-wrap'))setProfileOpen(false);if(!e.target.closest('.notification-wrap'))setNotificationsOpen(false)};document.addEventListener('pointerdown',closeProfile);return()=>document.removeEventListener('pointerdown',closeProfile)},[]);
   useEffect(()=>{if(!previewDoc)return;const onKey=e=>{if(e.key==='Escape'){setPreviewDoc(current=>{if(current?.url)URL.revokeObjectURL(current.url);return null})}};document.addEventListener('keydown',onKey);return()=>document.removeEventListener('keydown',onKey)},[previewDoc]);
